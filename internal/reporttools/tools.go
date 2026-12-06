@@ -29,7 +29,9 @@ type BlockerInput struct {
 	Reason string `json:"reason" description:"Concrete reason this task cannot proceed"`
 }
 
-func (b Binding) execute(ctx context.Context, kind reportprotocol.Kind, p reportprotocol.Payload) (kit.ToolOutput, error) {
+// Execute submits one typed report with host-bound identity. Engines that do
+// not run Kit tools call it directly; the model never supplies identity.
+func (b Binding) Execute(ctx context.Context, kind reportprotocol.Kind, p reportprotocol.Payload) (kit.ToolOutput, error) {
 	if b.Identity == nil || b.Submit == nil {
 		return kit.ErrorResult("typed report tools require a trusted managed NATS task; no identity may be supplied by the model"), nil
 	}
@@ -66,22 +68,22 @@ func (b Binding) execute(ctx context.Context, kind reportprotocol.Kind, p report
 }
 func ProposeSpec(b Binding) kit.Tool {
 	return kit.NewTool("proposeSpec", "Submit an implementation-ready specification for operator review. Planning tasks only. Success pauses this run until review; rejected proposals may be revised in this same conversation.", func(ctx context.Context, in SpecInput) (kit.ToolOutput, error) {
-		return b.execute(ctx, reportprotocol.ProposeSpec, reportprotocol.Payload{Spec: in.Spec, RepoCommit: in.RepoCommit})
+		return b.Execute(ctx, reportprotocol.ProposeSpec, reportprotocol.Payload{Spec: in.Spec, RepoCommit: in.RepoCommit})
 	})
 }
 func Clarify(b Binding) kit.Tool {
 	return kit.NewTool("clarify", "Ask nonempty clarification questions for a planning task. Success durably pauses this run until operator answers; then continue this same conversation.", func(ctx context.Context, in ClarifyInput) (kit.ToolOutput, error) {
-		return b.execute(ctx, reportprotocol.Clarify, reportprotocol.Payload{Questions: in.Questions})
+		return b.Execute(ctx, reportprotocol.Clarify, reportprotocol.Payload{Questions: in.Questions})
 	})
 }
 func CompleteTask(b Binding) kit.Tool {
 	return kit.NewTool("completeTask", "Report the opened PR for a build task. Build tasks only. Does not grant review readiness. Success means durable orchestrator commit and ends this run.", func(ctx context.Context, in CompleteInput) (kit.ToolOutput, error) {
-		return b.execute(ctx, reportprotocol.CompleteTask, reportprotocol.Payload{PRNumber: in.PRNumber})
+		return b.Execute(ctx, reportprotocol.CompleteTask, reportprotocol.Payload{PRNumber: in.PRNumber})
 	})
 }
 func ReportBlocker(b Binding) kit.Tool {
 	return kit.NewTool("reportBlocker", "Report a concrete blocker for the current planning or build task that you cannot resolve yourself. Success means durable orchestrator commit and pauses this run until the operator replies with guidance; then continue this same conversation using that guidance.", func(ctx context.Context, in BlockerInput) (kit.ToolOutput, error) {
-		return b.execute(ctx, reportprotocol.ReportBlocker, reportprotocol.Payload{Reason: in.Reason})
+		return b.Execute(ctx, reportprotocol.ReportBlocker, reportprotocol.Payload{Reason: in.Reason})
 	})
 }
 func Tools(b Binding) []kit.Tool {

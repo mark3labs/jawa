@@ -31,6 +31,10 @@ import (
 // including on startup failure. Do not rely on PostRunE (skipped on errors) or
 // a defer around Serve (which may os.Exit). Help and other commands never dial.
 func configureServing(cmd *cobra.Command, agent *bonnie.Agent) {
+	configureServingFor(cmd, agent, engineKit)
+}
+
+func configureServingFor(cmd *cobra.Command, agent *bonnie.Agent, engine string) {
 	cleanup := func() {}
 	// Providers are installed after parsing so workspace/image flags take effect.
 	if flag := cmd.Flags().Lookup("sandbox"); flag != nil {
@@ -44,6 +48,13 @@ func configureServing(cmd *cobra.Command, agent *bonnie.Agent) {
 	forgejo := forgejoToken()
 	apiKey, providerURL := "", ""
 	decisionModel := os.Getenv("JAWA_DECISION_MODEL")
+	claudeBin := envOr("JAWA_CLAUDE_BIN", "claude")
+	claudeModel := os.Getenv("JAWA_CLAUDE_MODEL")
+	// The engine is fixed before flags are parsed (see selectedEngine). The
+	// flag is registered so Cobra accepts it and --help documents it.
+	cmd.Flags().String("engine", engine, "agent engine: kit or claude-code (JAWA_ENGINE)")
+	cmd.Flags().StringVar(&claudeBin, "claude-bin", claudeBin, "Claude Code executable for the claude-code engine (JAWA_CLAUDE_BIN)")
+	cmd.Flags().StringVar(&claudeModel, "claude-model", claudeModel, "Claude Code model for the claude-code engine (JAWA_CLAUDE_MODEL); empty keeps its default")
 	cmd.Flags().BoolVar(&apiEnabled, "nats-api", apiEnabled, "serve authenticated run API over NATS (JAWA_NATS_API)")
 	cmd.Flags().StringVar(&bucket, "nats-presence-bucket", bucket, "discovery bucket (JAWA_NATS_PRESENCE_BUCKET)")
 	cmd.Flags().StringVar(&root, "sandbox-root", root, "local workspace root (JAWA_SANDBOX_ROOT)")
@@ -56,16 +67,6 @@ func configureServing(cmd *cobra.Command, agent *bonnie.Agent) {
 	cmd.Flags().StringVar(&providerURL, "provider-url", "", "override model provider endpoint")
 	cmd.Flags().StringVar(&decisionModel, "decision-model", decisionModel, "optional decision model in provider/model format (JAWA_DECISION_MODEL); empty disables decisions")
 	servingFlagsE(cmd, func(name string, cfg natschannel.Config) error {
-		model, provider, modelID, err := servingModel(cmd)
-		if err != nil {
-			return err
-		}
-		if err := validDecisionModel(decisionModel); err != nil {
-			return err
-		}
-		if decisionModel != "" {
-			agent.Configure(bonnie.WithDecisionModel(decisionModel))
-		}
 		env := codingEnv()
 		delete(env, "GITHUB_TOKEN")
 		if token != "" {
@@ -75,15 +76,43 @@ func configureServing(cmd *cobra.Command, agent *bonnie.Agent) {
 		if forgejo != "" {
 			env["FORGEJO_TOKEN"] = forgejo
 		}
-		agent.Configure(bonnie.WithModel(model), bonnie.WithSandboxes(codingSandboxesWith(root, image)...), bonnie.WithSandboxEnv(env), bonnie.WithKit(func(o *kit.Options) {
-			o.ProviderAPIKey = apiKey
-			o.ProviderURL = providerURL
-		}))
+		var provider, modelID string
+		if engine == engineClaude {
+			config, err := claudeCodeConfig(claudeBin, claudeModel, root, env)
+			if err != nil {
+				return err
+			}
+			claudeCode.Configure(config)
+			provider, modelID = engineClaude, claudeModel
+			if modelID == "" {
+				modelID = "default"
+			}
+		} else {
+			model, p, id, err := servingModel(cmd)
+			if err != nil {
+				return err
+			}
+			if err := validDecisionModel(decisionModel); err != nil {
+				return err
+			}
+			if decisionModel != "" {
+				agent.Configure(bonnie.WithDecisionModel(decisionModel))
+			}
+			provider, modelID = p, id
+			agent.Configure(bonnie.WithModel(model), bonnie.WithSandboxes(codingSandboxesWith(root, image)...), bonnie.WithSandboxEnv(env), bonnie.WithKit(func(o *kit.Options) {
+				o.ProviderAPIKey = apiKey
+				o.ProviderURL = providerURL
+			}))
+		}
 		shared, pc, closeConn, err := openNATSPresenceWithBucket(cmd.Context(), cfg, bucket)
 		if err != nil {
 			return err
 		}
 		pc.Labels = map[string]string{"jawa.provider": provider, "jawa.model": modelID}
+		if engine == engineClaude {
+			closeNATS := closeConn
+			closeConn = func() { _ = claudeCode.Close(); closeNATS() }
+		}
 		cleanup = closeConn
 		if apiEnabled {
 			subject, err := runapitoken.Subject(shared.RootSubject, shared.AgentID)

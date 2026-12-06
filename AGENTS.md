@@ -29,6 +29,7 @@ code. Read the relevant one before changing behavior (see [Docs map](#docs-map))
 | `internal/orchestrator/frontend` | Node build and browser-test tooling. It is **not** needed at runtime. |
 | `internal/orchestrator/assets` | Built, embedded static assets (`//go:embed assets/*`). |
 | `internal/report*`, `internal/runapitoken` | Typed report protocol, bridge, tools and run API tokens. |
+| `internal/claudeengine` | Optional agent engine (`--engine claude-code`): Claude Code behind BONNIE's `WithAgentFactory`, with typed reports over a loopback MCP server. |
 | `internal/testmodel` | Fake model for tests. |
 | `.bonnie/`, `bin/` | Local journals, workspaces and builds (gitignored). |
 

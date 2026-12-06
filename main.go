@@ -45,45 +45,59 @@ func main() {
 		log.Print(err)
 		os.Exit(1)
 	}
-	bonnie.New(
-		bonnie.WithModel(startupModel()),
+	engine, err := selectedEngine(os.Args[1:])
+	if err != nil {
+		log.Print(err)
+		os.Exit(1)
+	}
+	options := []bonnie.Option{
 		// Default to loopback outside Docker. Container port publishing must
 		// restrict access to this unauthenticated API.
 		bonnie.WithAddr(envOr("JAWA_HTTP_ADDR", "127.0.0.1:8080")),
 		bonnie.WithCommand(func(root *cobra.Command, agent *bonnie.Agent) {
 			root.AddCommand(orchestrator.Command())
-			configureServing(root, agent)
+			configureServingFor(root, agent, engine)
 			// BONNIE also exposes an explicit `serve` command.
 			for _, cmd := range root.Commands() {
 				if cmd.Name() == "serve" {
-					configureServing(cmd, agent)
+					configureServingFor(cmd, agent, engine)
 				}
 			}
 		}),
 		bonnie.WithActivityLogger(newRedactedActivity(os.Stdout)),
-		bonnie.WithRunSandboxCleanup(sandboxCleanupPolicy()),
-		bonnie.WithCompletionHook(completionPolicy(trustedReports.MissingReport)),
-		bonnie.WithKitSetup(trustedReports.Setup),
-		bonnie.WithoutHumanInput(),
-		bonnie.WithKit(func(o *kit.Options) {
-			o.MCPConfig = lightpandaMCPConfig()
-		}),
+	}
+	if engine == engineClaude {
+		// The factory owns the agent: BONNIE refuses the Kit options below
+		// beside it. The engine does their work itself (see claude_code.go).
+		options = append(options, bonnie.WithAgentFactory(claudeCode.Factory))
+	} else {
+		options = append(options,
+			bonnie.WithModel(startupModel()),
+			bonnie.WithRunSandboxCleanup(sandboxCleanupPolicy()),
+			bonnie.WithCompletionHook(completionPolicy(trustedReports.MissingReport)),
+			bonnie.WithKitSetup(trustedReports.Setup),
+			bonnie.WithoutHumanInput(),
+			bonnie.WithKit(func(o *kit.Options) {
+				o.MCPConfig = lightpandaMCPConfig()
+			}),
 
-		// Local provides run directories, NOT isolation. Commands inherit the
-		// server environment and can access other container files. Only run
-		// trusted tasks; use Docker/microVM sandboxes for stronger isolation.
-		//
-		//	bonnie.WithSandbox(sandbox.Docker()),
-		//	bonnie.WithNetwork(sandbox.NetworkPolicy{Mode: sandbox.NetworkDenyAll}),
+			// Local provides run directories, NOT isolation. Commands inherit the
+			// server environment and can access other container files. Only run
+			// trusted tasks; use Docker/microVM sandboxes for stronger isolation.
+			//
+			//	bonnie.WithSandbox(sandbox.Docker()),
+			//	bonnie.WithNetwork(sandbox.NetworkPolicy{Mode: sandbox.NetworkDenyAll}),
 
-		// Chat channels mount beside the HTTP channel. Their credentials
-		// come from the environment, never from this file.
-		//
-		//	bonnie.WithSlack(slack.Config{}),
-		//	bonnie.WithDiscord(discord.Config{}),
-		//	bonnie.WithTelegram(telegram.Config{Username: "mybot"}),
-		//	bonnie.WithGitHub(github.Config{BotName: "mybot"}),
-	).Serve()
+			// Chat channels mount beside the HTTP channel. Their credentials
+			// come from the environment, never from this file.
+			//
+			//	bonnie.WithSlack(slack.Config{}),
+			//	bonnie.WithDiscord(discord.Config{}),
+			//	bonnie.WithTelegram(telegram.Config{Username: "mybot"}),
+			//	bonnie.WithGitHub(github.Config{BotName: "mybot"}),
+		)
+	}
+	bonnie.New(options...).Serve()
 }
 
 // Apply serving configuration after Cobra parses flags, not during registration.

@@ -264,6 +264,8 @@ jawa serve --model anthropic/claude-sonnet-latest --nats-agent-id jawa-1
 | --- | --- |
 | `JAWA_MODEL` | `--model` |
 | `JAWA_DECISION_MODEL` | `--decision-model` |
+| `JAWA_ENGINE` | `--engine` (`kit` or `claude-code`) |
+| `JAWA_CLAUDE_BIN`, `JAWA_CLAUDE_MODEL` | `--claude-bin`, `--claude-model` (`claude-code` engine only) |
 | `JAWA_HTTP_ADDR` | `--addr` |
 | `JAWA_NAME` | `--name` |
 | `NATS_URL` | `--nats-url` |
@@ -308,6 +310,40 @@ history and process listings. Secret defaults are omitted from help.
 Orchestrator flags and their dashboard precedence are documented in
 [`internal/orchestrator/CLI.md`](internal/orchestrator/CLI.md); task submission
 flags are documented in [`cmd/submit/CLI.md`](cmd/submit/CLI.md).
+
+### Claude Code engine
+
+`--engine claude-code` (or `JAWA_ENGINE=claude-code`) runs
+[Claude Code](https://claude.com/claude-code) as the agent instead of the
+built-in model loop. To the orchestrator it is an ordinary agent: it takes tasks
+from the same NATS subjects, advertises presence (provider `claude-code`),
+honours cancellation, receives clarification answers, spec reviews, blocker
+guidance and run chat, and completes work only through typed reports.
+
+```sh
+jawa serve --engine claude-code --nats-agent-id claude-1
+```
+
+- Claude Code must be installed and signed in for the user that runs `jawa`
+  (its own login, or `ANTHROPIC_API_KEY`). `--model`, `--decision-model`,
+  `--provider-*` and `--sandbox*` do not apply; use `--claude-model`.
+- Each run works in `<sandbox-root>/<run>`. Each turn is one headless
+  `claude -p` process, and later turns resume the same Claude Code session.
+- The typed report tools are served to Claude Code by a loopback MCP server as
+  `mcp__jawa__clarify`, `mcp__jawa__proposeSpec`, `mcp__jawa__completeTask` and
+  `mcp__jawa__reportBlocker`. Task, agent, run, attempt and turn identity stay
+  in the host. A turn that ends without a typed report is asked for one, at
+  most twice.
+- **It is not sandboxed.** Claude Code runs its own tools as the `jawa` user
+  with permission checks bypassed (`--dangerously-skip-permissions`); the run
+  directory is a starting point, not a boundary. Run this engine only in a
+  container or on a machine whose files and credentials tasks may reach.
+  `NATS_*` variables are removed from Claude Code's environment; the Git host
+  token and Git identity are passed as for the built-in engine.
+- Differences from the built-in engine: input sent while Claude Code is
+  working reaches the same session when its current process finishes, not
+  between steps; the Go diagnostics completion check does not run; and run
+  workspaces are not cleaned up automatically.
 
 ## Run both services with Docker Compose
 
@@ -438,6 +474,9 @@ is allowed; unreadable or invalid files stop startup without printing their cont
 | `JAWA_GIT_USER_NAME` | Optional agent-wide Git author and committer name |
 | `JAWA_GIT_USER_EMAIL` | Optional agent-wide Git author and committer email |
 | `JAWA_MODEL` | `opencode/glm-5.3-flash` |
+| `JAWA_ENGINE` | `kit`; `claude-code` runs Claude Code as the agent (see [Claude Code engine](#claude-code-engine)) |
+| `JAWA_CLAUDE_BIN` | `claude`; Claude Code executable for the `claude-code` engine |
+| `JAWA_CLAUDE_MODEL` | Empty (Claude Code's default); model passed to Claude Code |
 | `JAWA_NATS_AGENT_ID` | Required, e.g. `jawa-1` (letters, digits, hyphens); `--nats-agent-id` overrides. |
 | `JAWA_NATS_ROOT_SUBJECT` | `bonnie` |
 | `JAWA_NATS_CREATE_STREAM` | `true` |

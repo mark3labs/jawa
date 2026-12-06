@@ -41,20 +41,15 @@ type Bridge struct {
 }
 
 func (b *Bridge) Setup(ctx context.Context, k *kit.Kit, scope bonnie.RunScope) (err error) {
-	if b.gate != nil {
-		if err = b.gate.Acquire(ctx); err != nil {
-			return err
-		}
-		var once sync.Once
-		release := func() { once.Do(b.gate.Release) }
-		stop := context.AfterFunc(ctx, release)
-		defer func() {
-			if err != nil {
-				stop()
-				release()
-			}
-		}()
+	release, err := b.acquireTurn(ctx)
+	if err != nil {
+		return err
 	}
+	defer func() {
+		if err != nil {
+			release()
+		}
+	}()
 	// A follow-up can resume an old suspension whose saved Context still
 	// contains the original task. Overlay conversational scope on every model
 	// request as well as enforcing report rejection independently below.
@@ -134,7 +129,7 @@ func (b *Bridge) identity(ctx context.Context, runID string) (reportprotocol.Ide
 		return id, errors.New("typed report requires the active runtime turn")
 	}
 	id.TurnID = snapshot.TurnID
-	id.ToolCallID = kit.ToolCallIDFromContext(ctx)
+	id.ToolCallID = toolCallID(ctx)
 	if id.ToolCallID == "" {
 		return id, errors.New("typed report requires a trusted tool call ID")
 	}
