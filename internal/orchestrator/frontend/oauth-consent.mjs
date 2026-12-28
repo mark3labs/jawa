@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { launchBrowser } from './browser.mjs';
 
-const url = 'https://jawa.test/authorize?state=a%2Bb&client_id=test';
+const url = 'https://jawa.test/oauth/authorize?state=a%2Bb&client_id=test';
 const browser = await launchBrowser();
 try {
   const page = await browser.newPage({ javaScriptEnabled: false });
@@ -36,6 +36,8 @@ try {
       page.locator(`button[value=${decision}]`).click(),
     ]);
     assert.equal(post.url(), url);
+    assert.equal(post.headers().origin, new URL(url).origin);
+    assert.equal(post.headers().referer, new URL(url).origin + '/');
     assert.deepEqual(Object.fromEntries(new URLSearchParams(post.postData())), {
       _csrf: 'fixture', username, password, decision,
     });

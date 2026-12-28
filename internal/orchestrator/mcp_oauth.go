@@ -282,6 +282,8 @@ func (o *mcpOAuth) authorize(w http.ResponseWriter, r *http.Request) {
 }
 
 func renderConsent(w http.ResponseWriter, r *http.Request, name, redirect, message string) {
+	// Keep the POST Origin for CSRF checks without sending the authorization query as Referer.
+	w.Header().Set("Referrer-Policy", "origin")
 	nonce := newID()
 	http.SetCookie(w, &http.Cookie{Name: consentCookie, Value: tokenHash(nonce + "\x00" + r.URL.RawQuery), Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode, MaxAge: 600})
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")

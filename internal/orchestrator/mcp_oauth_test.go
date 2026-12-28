@@ -74,6 +74,9 @@ func testMCPOAuthProvider(t *testing.T, shared bool) {
 		t.Fatal(err)
 	}
 	page := request(auth, "", nil, 200)
+	if got := page.Header().Get("Referrer-Policy"); got != "origin" {
+		t.Fatalf("consent Referrer-Policy = %q, want origin", got)
+	}
 	csrf := regexp.MustCompile(`name="_csrf" value="([a-f0-9]+)"`).FindStringSubmatch(page.Body.String())
 	if len(csrf) != 2 {
 		t.Fatal("missing consent form")

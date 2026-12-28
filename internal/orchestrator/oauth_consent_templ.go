@@ -35,7 +35,7 @@ func oauthConsentPage(clientName, redirectURI, csrf, message string) templ.Compo
 		}
 		ctx = templ.InitializeContext(ctx)
 		ctx = templ.ClearChildren(ctx)
-		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"referrer\" content=\"no-referrer\"><title>Authorize MCP access · Jawa</title><link rel=\"stylesheet\" href=\"/assets/style.css\"></head><body class=\"style-nova auth-body [--font:system-ui,sans-serif]\"><main class=\"auth-wrap grid-cols-1\">")
+		templ_7745c5c3_Err = templruntime.WriteString(templ_7745c5c3_Buffer, 1, "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"referrer\" content=\"origin\"><title>Authorize MCP access · Jawa</title><link rel=\"stylesheet\" href=\"/assets/style.css\"></head><body class=\"style-nova auth-body [--font:system-ui,sans-serif]\"><main class=\"auth-wrap grid-cols-1\">")
 		if templ_7745c5c3_Err != nil {
 			return templ_7745c5c3_Err
 		}
