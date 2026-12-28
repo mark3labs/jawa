@@ -50,9 +50,7 @@ func (w *Workflow) runOnChange(triggers func() []<-chan struct{}, pass func() ti
 func watchReconnects(w *Workflow, conn *nats.Conn) *changeFeed {
 	feed := newChangeFeed()
 	statuses := conn.StatusChanged(nats.CONNECTED)
-	w.wg.Add(1)
-	go func() {
-		defer w.wg.Done()
+	w.wg.Go(func() {
 		defer conn.RemoveStatusListener(statuses)
 		for {
 			select {
@@ -65,7 +63,7 @@ func watchReconnects(w *Workflow, conn *nats.Conn) *changeFeed {
 				feed.notify()
 			}
 		}
-	}()
+	})
 	return feed
 }
 
