@@ -2,8 +2,11 @@
 
 ## Endpoint and authentication
 
-MCP is disabled by default. `--mcp-listen` (environment default
-`JAWA_ORCHESTRATOR_MCP_LISTEN`) enables a separate HTTP listener at `/mcp`.
+MCP is disabled when both settings are empty. With `--mcp-oauth-resource`
+only, the dashboard listener handles `/mcp` and the exact OAuth paths below
+before dashboard session and form middleware. Dashboard cookies never grant
+MCP access. `--mcp-listen` (environment default `JAWA_ORCHESTRATOR_MCP_LISTEN`)
+moves these endpoints exclusively to a separate listener, with or without OAuth.
 Dashboard `mcp-listen` overrides apply after restart; Reset overrides clears them.
 Use an HTTPS reverse proxy; built-in TLS is not supported.
 
@@ -13,7 +16,7 @@ Every `/mcp` request requires `Authorization: Bearer <key-or-token>`. By default
 keys return 401 with `WWW-Authenticate: Bearer realm="jawa"` and
 `invalid or missing API key`. Authentication storage failures return a sanitized
 503. Any Origin header, including an empty one, returns 403: browser MCP clients
-are unsupported. Other paths return 404.
+are unsupported. Other paths on a separate listener return 404.
 
 ## OAuth
 
@@ -30,7 +33,7 @@ origin, never derived from Host or forwarded headers. The MCP listener serves:
 | GET | `/assets/style.css` | Standalone consent page styles |
 | POST | `/oauth/token` | Authorization code exchange and refresh |
 
-Use a dedicated HTTPS host, limit request rates at the proxy and do not log
+Use HTTPS, limit request rates at the proxy and do not log
 credentials, headers, bodies or query strings. Initial dashboard setup is only
 available on the dashboard listener. The consent page uses the same credentials
 and login throttling, a secure request-bound CSRF cookie, and no JavaScript.
@@ -217,9 +220,9 @@ natural text. Re-fetch actions after any rejected or stale request.
 Ordinary read calls have a 10-second context timeout; wait calls have a 30-second
 outer timeout and wake on database or presence changes for up to 25 seconds;
 they do not poll. Requests honor
-cancellation. HTTP uses a 5-second header timeout, 120-second idle timeout,
-32 KiB maximum headers and 1 MiB maximum request bodies. There is deliberately
-no HTTP ReadTimeout or WriteTimeout, since net/http background reads could
+cancellation. HTTP uses a 5-second header timeout, 120-second idle timeout (60 seconds when shared),
+32 KiB maximum headers and 1 MiB maximum request bodies. The `/mcp` handler clears dashboard read and write deadlines in shared mode.
+The dedicated server sets neither deadline, since net/http background reads could
 otherwise cancel long-poll handlers mid-call.
 
 Logs never contain key names or secrets. Key creation/revocation logs carry

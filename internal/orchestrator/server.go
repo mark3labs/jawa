@@ -507,10 +507,10 @@ func Command() *cobra.Command {
 		if v := overrides["mcp-listen"]; v != "" {
 			mcpListen = v
 		}
+		if err := oauth.configure(); err != nil {
+			return err
+		}
 		if mcpListen != "" {
-			if err := oauth.configure(); err != nil {
-				return err
-			}
 			if err := validatedListenAddress(mcpListen); err != nil {
 				return err
 			}
@@ -596,6 +596,13 @@ func Command() *cobra.Command {
 		dashboard := &app{s: s, ns: ns, options: opts, workflow: workflow, logger: logger, debugDefault: debugDefault, runtimeDefaults: runtimeDefaults}
 		oauth.dashboard = dashboard
 		srv := &http.Server{BaseContext: func(net.Listener) context.Context { return ctx }, Addr: listen, Handler: dashboard, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32 << 10}
+		if oauth.enabled() {
+			runtimeDefaults["mcp-oauth-resource"] = oauth.resource
+			if mcpListen == "" {
+				service := &mcpService{s: s, w: workflow, logger: logger, oauth: &oauth}
+				srv.Handler = service.sharedHandler(dashboard)
+			}
+		}
 		listener, err := net.Listen("tcp", listen)
 		if err != nil {
 			logger.Error("Failed to listen for HTTP", "address", listen, "err", err)
@@ -609,6 +616,9 @@ func Command() *cobra.Command {
 		done := make(chan error, 1)
 		go func() { done <- srv.Serve(listener) }()
 		logger.Info("Orchestrator ready", "http_address", listener.Addr().String())
+		if mcpListen == "" && oauth.enabled() {
+			logger.Info("MCP endpoint ready", "address", "http://"+listener.Addr().String()+mcpEndpoint)
+		}
 		var mcpSrv *http.Server
 		var mcpDone chan error
 		if mcpListen != "" {
@@ -671,7 +681,7 @@ func Command() *cobra.Command {
 	cmd.Flags().StringVar(&dir, "data-dir", orchestratorEnv("JAWA_ORCHESTRATOR_DATA_DIR", ""), "Persistent data directory")
 	cmd.Flags().StringVar(&listen, "listen", orchestratorEnv("JAWA_ORCHESTRATOR_LISTEN", "127.0.0.1:8080"), "HTTP listen address")
 	cmd.Flags().StringVar(&natsListen, "nats-listen", orchestratorEnv("JAWA_ORCHESTRATOR_NATS_LISTEN", "127.0.0.1:4222"), "Authenticated embedded NATS listen address")
-	cmd.Flags().StringVar(&mcpListen, "mcp-listen", orchestratorEnv("JAWA_ORCHESTRATOR_MCP_LISTEN", ""), "MCP (Streamable HTTP) listen address; empty disables it. Requires an API key or configured OAuth; put TLS in front")
+	cmd.Flags().StringVar(&mcpListen, "mcp-listen", orchestratorEnv("JAWA_ORCHESTRATOR_MCP_LISTEN", ""), "Separate MCP listen address; empty shares the dashboard with OAuth, otherwise disables MCP")
 	cmd.Flags().StringVar(&oauth.resource, "mcp-oauth-resource", orchestratorEnv("JAWA_ORCHESTRATOR_MCP_OAUTH_RESOURCE", ""), "Public HTTPS URL ending in /mcp; enables built-in OAuth")
 	cmd.Flags().StringVar(&decisionModel, "decision-model", orchestratorEnv("JAWA_ORCHESTRATOR_DECISION_MODEL", ""), "Decision model (provider/model) that triages failures before automatic resume; empty disables triage")
 	providerFlags(cmd, providerDefaults)

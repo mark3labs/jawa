@@ -470,7 +470,7 @@ is allowed; unreadable or invalid files stop startup without printing their cont
 | Variable | Default / purpose |
 | --- | --- |
 | `JAWA_ORCHESTRATOR_MCP_OAUTH_RESOURCE` | Empty (API keys only); public HTTPS `/mcp` URL to enable built-in OAuth |
-| `JAWA_ORCHESTRATOR_MCP_LISTEN` | Empty (disabled); optional MCP listener, e.g. `127.0.0.1:8090` |
+| `JAWA_ORCHESTRATOR_MCP_LISTEN` | Optional separate MCP listener, e.g. `127.0.0.1:8090` |
 | `JAWA_NAME` | `jawa`; agent display name (`--name` overrides) |
 | `JAWA_GIT_USER_NAME` | Optional agent-wide Git author and committer name |
 | `JAWA_GIT_USER_EMAIL` | Optional agent-wide Git author and committer email |
@@ -633,7 +633,7 @@ orchestrator's HTTP/NATS/MCP listener addresses, debug logging, GitHub/Forgejo
 provider tokens, and GitHub's `JAWA_ALLOW_NO_CI` opt-in. Dashboard
 values override explicit `orchestrator` CLI flags, which override the
 `JAWA_ORCHESTRATOR_LISTEN`, `JAWA_ORCHESTRATOR_NATS_LISTEN`,
-`JAWA_ORCHESTRATOR_MCP_LISTEN` (empty disables MCP), and
+`JAWA_ORCHESTRATOR_MCP_LISTEN` (empty uses the dashboard if OAuth is enabled), and
 `JAWA_ORCHESTRATOR_DEBUG` environment defaults. `JAWA_ORCHESTRATOR_DATA_DIR`
 selects the bootstrap database directory; `--data-dir` overrides it. The data
 directory is needed to load these saved settings, so its selection is not a
@@ -907,37 +907,28 @@ retains submitted drafts and outcome evidence, never provider credentials.
 
 ## MCP server (remote automation)
 
-Enable the optional separate listener with `jawa orchestrator --mcp-listen 127.0.0.1:8090`
-or `JAWA_ORCHESTRATOR_MCP_LISTEN`. It is disabled by default. Use OAuth or create a key in
-**Settings → MCP access** and copy the secret once; only its prefix is shown
-later. Every key has full access, with no scopes or expiry. Revoke unused or
-lost keys there; the next request is rejected.
-
-Put an HTTPS reverse proxy in front of the MCP address. For example, Caddy:
-
-```caddyfile
-jawa.example.com {
-  @jawa path /mcp /.well-known/oauth-* /oauth/* /assets/style.css
-  handle @jawa {
-    reverse_proxy 127.0.0.1:8090 {
-      flush_interval -1
-    }
-  }
-}
-```
-
-**Built-in OAuth (optional).** Jawa handles client registration, login, consent
-and token issuance itself. No external provider, client ID or secret is required.
-Finish dashboard setup first. Set the public HTTPS endpoint with
-`--mcp-oauth-resource` or the environment variable below, then restart:
+MCP is disabled by default. To share the dashboard's HTTPS address, finish
+initial dashboard setup, set the following on the orchestrator and restart:
 
 ```dotenv
-JAWA_ORCHESTRATOR_MCP_LISTEN=127.0.0.1:8090
 JAWA_ORCHESTRATOR_MCP_OAUTH_RESOURCE=https://jawa.example.com/mcp
 ```
 
-Use a dedicated HTTPS host for the MCP listener. Forward the discovery, OAuth
-and stylesheet routes as shown above. Leave the resource unset for API keys only.
+Leave `--mcp-listen`, `JAWA_ORCHESTRATOR_MCP_LISTEN` and the separate MCP
+address in **Settings → Server** unset. If your HTTPS proxy already forwards
+all paths to the dashboard, no new port or proxy routes are needed. Forward
+Authorization headers and exclude request bodies, credentials and query strings
+from proxy logs. Dashboard sessions do not authorize MCP requests.
+
+**Separate listener (optional).** Set `--mcp-listen 127.0.0.1:8090` or
+`JAWA_ORCHESTRATOR_MCP_LISTEN=127.0.0.1:8090` to serve MCP exclusively on that
+address. Proxy a dedicated HTTPS host to it. Set the OAuth resource to that
+host's public `/mcp` URL, or leave it unset for API keys only. To disable MCP
+entirely, clear both settings, including any dashboard override, and restart.
+
+**Built-in OAuth.** `--mcp-oauth-resource` is the CLI equivalent of the resource
+variable above. Jawa handles registration, login, consent and token issuance.
+No external provider, client ID or secret is required.
 Point an agent supporting dynamic registration and S256 PKCE at the public URL
 without a fixed Authorization header. For Claude Code:
 
@@ -950,7 +941,9 @@ then sign in with your Jawa dashboard credentials and approve access. Each grant
 has full MCP access, including merges and deletion. Revoke a connection under
 **Settings → MCP access**. See [OAuth details](internal/orchestrator/MCP.md#oauth).
 
-**API keys.** Set the key securely in the client environment rather than shell history.
+**API keys.** Create a key under **Settings → MCP access** and copy it once.
+Keys have full access and no expiry. Revoke lost or unused keys there. Store
+the key securely in the client environment rather than shell history.
 Claude Code:
 
 ```sh

@@ -60,6 +60,28 @@ func newMCPHTTPServer(ctx context.Context, s *Store, w *Workflow, logger *log.Lo
 func newMCPHandler(s *Store, w *Workflow, logger *log.Logger) http.Handler {
 	return (&mcpService{s: s, w: w, logger: logger}).handler()
 }
+// Route only the protocol endpoints before dashboard form parsing and session
+// authentication. The dashboard already serves the public consent stylesheet.
+func (m *mcpService) sharedHandler(dashboard http.Handler) http.Handler {
+	mcpHandler := m.handler()
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case mcpEndpoint:
+			// Match the dedicated listener for long polls without relaxing
+			// deadlines for dashboard or OAuth requests.
+			controller := http.NewResponseController(w)
+			_ = controller.SetReadDeadline(time.Time{})
+			_ = controller.SetWriteDeadline(time.Time{})
+		case protectedMetadata, protectedMetadata + mcpEndpoint, serverMetadata,
+			"/oauth/authorize", "/oauth/register", "/oauth/token":
+		default:
+			dashboard.ServeHTTP(w, r)
+			return
+		}
+		mcpHandler.ServeHTTP(w, r)
+	})
+}
+
 func (m *mcpService) handler() http.Handler {
 	srv := server.NewMCPServer("jawa", "1", server.WithToolCapabilities(false), server.WithRecovery(), server.WithInstructions(mcpInstructions))
 	m.registerReadTools(srv)

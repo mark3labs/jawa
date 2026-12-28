@@ -14,7 +14,8 @@ DOM roots preserve filtering, drafts, disclosures, and the page shell without re
 ## Settings: MCP access
 
 OAuth grants appear alongside keys with the `OAuth` prefix and the same revoke
-control. The MCP listener serves a standalone, no-script login/consent page.
+control. With OAuth configured and no separate MCP address, the panel shows
+the shared public endpoint. Both listener modes serve a standalone, no-script login/consent page.
 Check native POST behavior and mobile layout with:
 
 ```sh

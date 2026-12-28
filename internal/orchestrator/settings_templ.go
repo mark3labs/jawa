@@ -637,7 +637,7 @@ func settingsContent(d pageData) templ.Component {
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}
-				templ_7745c5c3_Err = monoField("runtime-mcp-listen", "mcp-listen", "MCP address (empty = disabled)", dashboardValue(d, "mcp-listen", "JAWA_ORCHESTRATOR_MCP_LISTEN", "")).Render(ctx, templ_7745c5c3_Buffer)
+				templ_7745c5c3_Err = monoField("runtime-mcp-listen", "mcp-listen", "Separate MCP address (optional)", dashboardValue(d, "mcp-listen", "JAWA_ORCHESTRATOR_MCP_LISTEN", "")).Render(ctx, templ_7745c5c3_Buffer)
 				if templ_7745c5c3_Err != nil {
 					return templ_7745c5c3_Err
 				}

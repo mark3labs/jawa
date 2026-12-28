@@ -24,8 +24,11 @@ templ apiKeysPanel(d pageData) {
 			if addr := dashboardValue(d, "mcp-listen", "JAWA_ORCHESTRATOR_MCP_LISTEN", ""); addr != "" {
 				<p><code>{ "http://" + addr + "/mcp" }</code></p>
 				<p class="muted">Behind your proxy: https://&lt;your-host&gt;/mcp</p>
+			} else if resource := d.defaults["mcp-oauth-resource"]; resource != "" {
+				<p><code>{ resource }</code></p>
+				<p class="muted">MCP and OAuth share the dashboard listener.</p>
 			} else {
-				<p class="muted">Disabled. Set an MCP address under Server (or --mcp-listen) and restart.</p>
+				<p class="muted">Disabled. Set --mcp-oauth-resource or a separate MCP address and restart.</p>
 			}
 			if len(d.apiKeys) == 0 {
 				@empty.Empty() {

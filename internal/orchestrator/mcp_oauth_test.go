@@ -14,6 +14,11 @@ import (
 )
 
 func TestMCPOAuthProvider(t *testing.T) {
+	t.Run("dedicated", func(t *testing.T) { testMCPOAuthProvider(t, false) })
+	t.Run("shared", func(t *testing.T) { testMCPOAuthProvider(t, true) })
+}
+
+func testMCPOAuthProvider(t *testing.T, shared bool) {
 	ctx := t.Context()
 	wf := actionWorkflow(t)
 	hash, err := bcrypt.GenerateFromPassword([]byte("test-password"), bcrypt.MinCost)
@@ -25,6 +30,9 @@ func TestMCPOAuthProvider(t *testing.T) {
 	}
 	o := &mcpOAuth{dashboard: &app{s: wf.s}}
 	h := newMCPHTTPServer(ctx, wf.s, wf, nil, o).Handler
+	if shared {
+		h = (&mcpService{s: wf.s, w: wf, oauth: o}).sharedHandler(o.dashboard)
+	}
 	srv := httptest.NewTLSServer(h)
 	defer srv.Close()
 	request := func(path, body string, cookie *http.Cookie, status int) *httptest.ResponseRecorder {
