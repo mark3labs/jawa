@@ -9,9 +9,13 @@ import (
 )
 
 type Querier interface {
+	ConsumeOAuthCode(ctx context.Context, arg ConsumeOAuthCodeParams) (int64, error)
 	GetActiveAPIKeyByHash(ctx context.Context, tokenHash string) (GetActiveAPIKeyByHashRow, error)
 	GetCard(ctx context.Context, id string) (Card, error)
 	GetMCPRequest(ctx context.Context, arg GetMCPRequestParams) (GetMCPRequestRow, error)
+	GetOAuthAccess(ctx context.Context, arg GetOAuthAccessParams) (GetOAuthAccessRow, error)
+	GetOAuthClient(ctx context.Context, arg GetOAuthClientParams) (GetOAuthClientRow, error)
+	GetOAuthRefresh(ctx context.Context, arg GetOAuthRefreshParams) (GetOAuthRefreshRow, error)
 	GetPlanningRunHistory(ctx context.Context, id string) (GetPlanningRunHistoryRow, error)
 	GetPlanningSession(ctx context.Context, cardID string) (PlanningSession, error)
 	GetPlanningSessionByID(ctx context.Context, id string) (PlanningSession, error)
@@ -20,6 +24,9 @@ type Querier interface {
 	InsertAPIKey(ctx context.Context, arg InsertAPIKeyParams) error
 	InsertCard(ctx context.Context, arg InsertCardParams) error
 	InsertMCPRequest(ctx context.Context, arg InsertMCPRequestParams) error
+	InsertOAuthClient(ctx context.Context, arg InsertOAuthClientParams) error
+	InsertOAuthCode(ctx context.Context, arg InsertOAuthCodeParams) error
+	InsertOAuthTokens(ctx context.Context, arg InsertOAuthTokensParams) error
 	ListAPIKeys(ctx context.Context) ([]ListAPIKeysRow, error)
 	ListCardLane(ctx context.Context, arg ListCardLaneParams) ([]string, error)
 	ListCards(ctx context.Context, projectID any) ([]Card, error)
@@ -36,11 +43,15 @@ type Querier interface {
 	ListRunChatHistory(ctx context.Context, arg ListRunChatHistoryParams) ([]RunChat, error)
 	MarkPlanningCancellationSent(ctx context.Context, arg MarkPlanningCancellationSentParams) error
 	NextCardPosition(ctx context.Context, arg NextCardPositionParams) (int64, error)
+	PruneOAuthClients(ctx context.Context) error
+	PruneOAuthCodes(ctx context.Context, expiresAt int64) error
+	PruneOAuthTokens(ctx context.Context, refreshExpiresAt int64) error
 	RetainPlanningDelivery(ctx context.Context, arg RetainPlanningDeliveryParams) error
 	RevokeAPIKey(ctx context.Context, arg RevokeAPIKeyParams) (int64, error)
 	SetCardArchived(ctx context.Context, arg SetCardArchivedParams) (int64, error)
 	TouchAPIKey(ctx context.Context, arg TouchAPIKeyParams) error
 	UpdateCardLane(ctx context.Context, arg UpdateCardLaneParams) (int64, error)
+	UseOAuthRefresh(ctx context.Context, arg UseOAuthRefreshParams) error
 }
 
 var _ Querier = (*Queries)(nil)

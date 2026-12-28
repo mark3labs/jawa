@@ -7,6 +7,12 @@ provider API uses no global registration or dialect state.
 
 ## Migration history
 
+- `00025_mcp_oauth.sql`: resource-bound public clients, hashed single-use codes
+  and access/refresh pairs. Each grant uses one retained `api_keys` identity.
+  Used refresh hashes remain until expiry for replay detection. Registration
+  prunes expired credentials and keeps the newest 1024 unreferenced clients;
+  issuance keeps at most 1024 pending codes.
+
 - `00024_failure_triage.sql`: decision-model triage class and probability of
   the current automatic-resume failure generation.
 - `00023_mcp_api_keys.sql`: hashed personal API keys with retained revocation

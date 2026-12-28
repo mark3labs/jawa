@@ -13,6 +13,16 @@ DOM roots preserve filtering, drafts, disclosures, and the page shell without re
 
 ## Settings: MCP access
 
+OAuth grants appear alongside keys with the `OAuth` prefix and the same revoke
+control. The MCP listener serves a standalone, no-script login/consent page.
+Check native POST behavior and mobile layout with:
+
+```sh
+export JAWA_OAUTH_HTML="$PWD/internal/orchestrator/frontend/node_modules/.oauth.html"
+go test ./internal/orchestrator -run '^TestOAuthConsentFixture$' -count=1
+(cd internal/orchestrator/frontend && node oauth-consent.mjs)
+```
+
 Settings includes an MCP access panel (`mcp-access`) for creating and revoking
 full-access personal keys. It shows prefixes, creation/last-used times and
 Active/Revoked state, never hashes or recoverable secrets. Listener address

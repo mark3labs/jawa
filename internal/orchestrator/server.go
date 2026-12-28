@@ -319,6 +319,20 @@ func (a *app) allowLogin(r *http.Request) bool {
 	a.attempts[host] = v
 	return true
 }
+func (a *app) validLogin(username, password string) bool {
+	user, h, err := a.s.AdminCredentials()
+	hash := []byte(h)
+	if err != nil {
+		hash = dummyLoginHash
+	}
+	passwordOK := bcrypt.CompareHashAndPassword(hash, []byte(password)) == nil
+	input := strings.TrimSpace(username)
+	if input == "" {
+		input = "admin"
+	}
+	return err == nil && passwordOK && subtle.ConstantTimeCompare([]byte(user), []byte(input)) == 1
+}
+
 func (a *app) login(w http.ResponseWriter, r *http.Request) {
 	if r.Method == "GET" {
 		ok, err := a.s.HasAdmin()
@@ -346,22 +360,12 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "too many login attempts", http.StatusTooManyRequests)
 		return
 	}
-	user, h, err := a.s.AdminCredentials()
-	hash := []byte(h)
-	if err != nil {
-		hash = dummyLoginHash
-	}
-	passwordOK := bcrypt.CompareHashAndPassword(hash, []byte(r.FormValue("password"))) == nil
-	input := strings.TrimSpace(r.FormValue("username"))
-	if input == "" {
-		input = "admin"
-	}
-	if err != nil || !passwordOK || subtle.ConstantTimeCompare([]byte(user), []byte(input)) != 1 {
+	if !a.validLogin(r.PostForm.Get("username"), r.PostForm.Get("password")) {
 		w.WriteHeader(401)
 		authPageWithRequest(w, r, "login", "Invalid username or password")
 		return
 	}
-	if err = a.issue(w, r); err != nil {
+	if err := a.issue(w, r); err != nil {
 		http.Error(w, "unable to create session", http.StatusInternalServerError)
 		return
 	}
@@ -451,6 +455,7 @@ func (a *app) rotateNATS(url, user, pass string) error {
 }
 func Command() *cobra.Command {
 	var dir, listen, natsListen, mcpListen, decisionModel string
+	var oauth mcpOAuth
 	var debug bool
 	providerDefaults := map[string]string{}
 	cmd := &cobra.Command{Use: "orchestrator", Short: "Run the local orchestrator", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error {
@@ -503,6 +508,9 @@ func Command() *cobra.Command {
 			mcpListen = v
 		}
 		if mcpListen != "" {
+			if err := oauth.configure(); err != nil {
+				return err
+			}
 			if err := validatedListenAddress(mcpListen); err != nil {
 				return err
 			}
@@ -585,7 +593,9 @@ func Command() *cobra.Command {
 		logger.Info("Workflow ready", "provider_verification", true)
 		ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 		defer stop()
-		srv := &http.Server{BaseContext: func(net.Listener) context.Context { return ctx }, Addr: listen, Handler: &app{s: s, ns: ns, options: opts, workflow: workflow, logger: logger, debugDefault: debugDefault, runtimeDefaults: runtimeDefaults}, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32 << 10}
+		dashboard := &app{s: s, ns: ns, options: opts, workflow: workflow, logger: logger, debugDefault: debugDefault, runtimeDefaults: runtimeDefaults}
+		oauth.dashboard = dashboard
+		srv := &http.Server{BaseContext: func(net.Listener) context.Context { return ctx }, Addr: listen, Handler: dashboard, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32 << 10}
 		listener, err := net.Listen("tcp", listen)
 		if err != nil {
 			logger.Error("Failed to listen for HTTP", "address", listen, "err", err)
@@ -611,7 +621,7 @@ func Command() *cobra.Command {
 				}
 				return listenErr
 			}
-			mcpSrv = newMCPHTTPServer(ctx, s, workflow, logger)
+			mcpSrv = newMCPHTTPServer(ctx, s, workflow, logger, &oauth)
 			mcpDone = make(chan error, 1)
 			go func() { mcpDone <- mcpSrv.Serve(mcpListener) }()
 			logger.Info("MCP endpoint ready", "address", "http://"+mcpListener.Addr().String()+mcpEndpoint)
@@ -661,7 +671,8 @@ func Command() *cobra.Command {
 	cmd.Flags().StringVar(&dir, "data-dir", orchestratorEnv("JAWA_ORCHESTRATOR_DATA_DIR", ""), "Persistent data directory")
 	cmd.Flags().StringVar(&listen, "listen", orchestratorEnv("JAWA_ORCHESTRATOR_LISTEN", "127.0.0.1:8080"), "HTTP listen address")
 	cmd.Flags().StringVar(&natsListen, "nats-listen", orchestratorEnv("JAWA_ORCHESTRATOR_NATS_LISTEN", "127.0.0.1:4222"), "Authenticated embedded NATS listen address")
-	cmd.Flags().StringVar(&mcpListen, "mcp-listen", orchestratorEnv("JAWA_ORCHESTRATOR_MCP_LISTEN", ""), "MCP (Streamable HTTP) listen address; empty disables it. Requires an API key; put TLS in front")
+	cmd.Flags().StringVar(&mcpListen, "mcp-listen", orchestratorEnv("JAWA_ORCHESTRATOR_MCP_LISTEN", ""), "MCP (Streamable HTTP) listen address; empty disables it. Requires an API key or configured OAuth; put TLS in front")
+	cmd.Flags().StringVar(&oauth.resource, "mcp-oauth-resource", orchestratorEnv("JAWA_ORCHESTRATOR_MCP_OAUTH_RESOURCE", ""), "Public HTTPS URL ending in /mcp; enables built-in OAuth")
 	cmd.Flags().StringVar(&decisionModel, "decision-model", orchestratorEnv("JAWA_ORCHESTRATOR_DECISION_MODEL", ""), "Decision model (provider/model) that triages failures before automatic resume; empty disables triage")
 	providerFlags(cmd, providerDefaults)
 	cmd.AddCommand(ReconcileCommand(), ForceStopCommand())

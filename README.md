@@ -469,6 +469,7 @@ is allowed; unreadable or invalid files stop startup without printing their cont
 
 | Variable | Default / purpose |
 | --- | --- |
+| `JAWA_ORCHESTRATOR_MCP_OAUTH_RESOURCE` | Empty (API keys only); public HTTPS `/mcp` URL to enable built-in OAuth |
 | `JAWA_ORCHESTRATOR_MCP_LISTEN` | Empty (disabled); optional MCP listener, e.g. `127.0.0.1:8090` |
 | `JAWA_NAME` | `jawa`; agent display name (`--name` overrides) |
 | `JAWA_GIT_USER_NAME` | Optional agent-wide Git author and committer name |
@@ -907,7 +908,7 @@ retains submitted drafts and outcome evidence, never provider credentials.
 ## MCP server (remote automation)
 
 Enable the optional separate listener with `jawa orchestrator --mcp-listen 127.0.0.1:8090`
-or `JAWA_ORCHESTRATOR_MCP_LISTEN`. It is disabled by default. Create a key in
+or `JAWA_ORCHESTRATOR_MCP_LISTEN`. It is disabled by default. Use OAuth or create a key in
 **Settings → MCP access** and copy the secret once; only its prefix is shown
 later. Every key has full access, with no scopes or expiry. Revoke unused or
 lost keys there; the next request is rejected.
@@ -916,7 +917,8 @@ Put an HTTPS reverse proxy in front of the MCP address. For example, Caddy:
 
 ```caddyfile
 jawa.example.com {
-  handle /mcp {
+  @jawa path /mcp /.well-known/oauth-* /oauth/* /assets/style.css
+  handle @jawa {
     reverse_proxy 127.0.0.1:8090 {
       flush_interval -1
     }
@@ -924,7 +926,31 @@ jawa.example.com {
 }
 ```
 
-Set the key securely in the client environment rather than shell history.
+**Built-in OAuth (optional).** Jawa handles client registration, login, consent
+and token issuance itself. No external provider, client ID or secret is required.
+Finish dashboard setup first. Set the public HTTPS endpoint with
+`--mcp-oauth-resource` or the environment variable below, then restart:
+
+```dotenv
+JAWA_ORCHESTRATOR_MCP_LISTEN=127.0.0.1:8090
+JAWA_ORCHESTRATOR_MCP_OAUTH_RESOURCE=https://jawa.example.com/mcp
+```
+
+Use a dedicated HTTPS host for the MCP listener. Forward the discovery, OAuth
+and stylesheet routes as shown above. Leave the resource unset for API keys only.
+Point an agent supporting dynamic registration and S256 PKCE at the public URL
+without a fixed Authorization header. For Claude Code:
+
+```sh
+claude mcp add --transport http jawa https://jawa.example.com/mcp
+```
+
+Use `/mcp` to authenticate. Check the Jawa hostname, client and callback address,
+then sign in with your Jawa dashboard credentials and approve access. Each grant
+has full MCP access, including merges and deletion. Revoke a connection under
+**Settings → MCP access**. See [OAuth details](internal/orchestrator/MCP.md#oauth).
+
+**API keys.** Set the key securely in the client environment rather than shell history.
 Claude Code:
 
 ```sh

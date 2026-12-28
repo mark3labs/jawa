@@ -7,13 +7,47 @@ MCP is disabled by default. `--mcp-listen` (environment default
 Dashboard `mcp-listen` overrides apply after restart; Reset overrides clears them.
 Use an HTTPS reverse proxy; built-in TLS is not supported.
 
-The transport is stateless Streamable HTTP, using mcp-go v1.2.1. No session
+The transport is stateless Streamable HTTP, using mcp-go v1.10.0. No session
 affinity, resources, subscriptions or server push are required or provided.
-Every request requires `Authorization: Bearer <key>`. Missing, invalid or revoked
+Every `/mcp` request requires `Authorization: Bearer <key-or-token>`. By default missing, invalid or revoked
 keys return 401 with `WWW-Authenticate: Bearer realm="jawa"` and
 `invalid or missing API key`. Authentication storage failures return a sanitized
 503. Any Origin header, including an empty one, returns 403: browser MCP clients
 are unsupported. Other paths return 404.
+
+## OAuth
+
+Set `--mcp-oauth-resource https://jawa.example.com/mcp` to enable Jawa as
+both authorization and resource server. The issuer is the configured HTTPS
+origin, never derived from Host or forwarded headers. The MCP listener serves:
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/.well-known/oauth-protected-resource/mcp` or `/.well-known/oauth-protected-resource` | RFC 9728 metadata, advertised on 401 |
+| GET | `/.well-known/oauth-authorization-server` | RFC 8414 issuer and endpoint discovery |
+| POST | `/oauth/register` | Public client registration (`none`, no client secret) |
+| GET, POST | `/oauth/authorize` | Dashboard credentials and explicit consent, not a dashboard session |
+| GET | `/assets/style.css` | Standalone consent page styles |
+| POST | `/oauth/token` | Authorization code exchange and refresh |
+
+Use a dedicated HTTPS host, limit request rates at the proxy and do not log
+credentials, headers, bodies or query strings. Initial dashboard setup is only
+available on the dashboard listener. The consent page uses the same credentials
+and login throttling, a secure request-bound CSRF cookie, and no JavaScript.
+Browser login is supported; direct browser-origin `/mcp` calls remain blocked.
+
+Clients register one to ten exact HTTPS or HTTP loopback callbacks. Client names
+are unverified. Authorization requires code flow with S256 PKCE. The only scope is
+`jawa:mcp` (full operator access). Omitted resource/scope default to the configured
+resource and sole scope; other targets are rejected. Codes are single-use, bound
+to the client, resource, callback and challenge, and expire after two minutes.
+
+Access tokens last one hour. Refresh tokens rotate on use and expire after 30 days.
+Serialize refreshes: replay of an unexpired used refresh token revokes the grant.
+SQLite stores only token and code hashes. Each successful new authorization creates
+an OAuth operator under Settings → MCP access. Refresh preserves this identity for
+idempotency and audit. Revoking the grant blocks both access and refresh. Reconnecting
+requires new consent. Disabling OAuth does not delete grants.
 
 ## Keys
 

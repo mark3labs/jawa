@@ -1,0 +1,69 @@
+package orchestrator
+
+import (
+	"github.com/axadrn/shadcn-templ/v2/components/alert"
+	"github.com/axadrn/shadcn-templ/v2/components/button"
+	"github.com/axadrn/shadcn-templ/v2/components/card"
+	"github.com/axadrn/shadcn-templ/v2/components/input"
+	"github.com/axadrn/shadcn-templ/v2/components/label"
+)
+
+// The MCP listener serves only the stylesheet, not the dashboard runtime or fonts.
+templ oauthConsentPage(clientName, redirectURI, csrf, message string) {
+	<!DOCTYPE html>
+	<html lang="en">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<meta name="referrer" content="no-referrer"/>
+			<title>Authorize MCP access · Jawa</title>
+			<link rel="stylesheet" href="/assets/style.css"/>
+		</head>
+		<body class="style-nova auth-body [--font:system-ui,sans-serif]">
+			<main class="auth-wrap grid-cols-1">
+				@card.Card(card.Props{Class: "auth-card w-full! max-w-lg! wrap-anywhere"}) {
+					<div class="auth-brand">
+						@logo(40)
+						<span>Jawa</span>
+					</div>
+					<h1>Allow full MCP access?</h1>
+					<dl class="my-4 grid gap-1 border-l-2 border-primary pl-3">
+						<dt class="font-semibold text-primary">Unverified client</dt>
+						<dd class="text-base font-medium"><bdi>{ clientName }</bdi></dd>
+						<dt class="mt-2 text-secondary-foreground">Redirect URI</dt>
+						<dd dir="ltr" class="font-mono whitespace-pre-wrap">{ redirectURI }</dd>
+					</dl>
+					<p>This client will have full access to Jawa’s MCP tools across all projects. It can read and change cards and start agent work. <strong>Deny access unless you trust the client and recognize the redirect URI.</strong></p>
+					if message != "" {
+						@alert.Alert(alert.Props{Class: "notice"}) {
+							{ message }
+						}
+					}
+					<form method="post">
+						<input type="hidden" name="_csrf" value={ csrf }/>
+						<div class="field">
+							@label.Label(label.Props{For: "username"}) {
+								Username
+							}
+							@input.Input(input.Props{ID: "username", Name: "username", Required: true, Attributes: templ.Attributes{"autocomplete": "username"}})
+						</div>
+						<div class="field">
+							@label.Label(label.Props{For: "password"}) {
+								Password
+							}
+							@input.Input(input.Props{ID: "password", Name: "password", Type: "password", Required: true, Attributes: templ.Attributes{"autocomplete": "current-password"}})
+						</div>
+						<div class="flex flex-wrap gap-3">
+							@button.Button(button.Props{Type: button.TypeSubmit, Variant: button.VariantOutline, Class: "min-h-11 grow", Attributes: templ.Attributes{"name": "decision", "value": "deny", "formnovalidate": true}}) {
+								Deny
+							}
+							@button.Button(button.Props{Type: button.TypeSubmit, Variant: button.VariantDefault, Class: "min-h-11 grow", Attributes: templ.Attributes{"name": "decision", "value": "allow"}}) {
+								Sign in and allow
+							}
+						</div>
+					</form>
+				}
+			</main>
+		</body>
+	</html>
+}

@@ -16,7 +16,6 @@ import (
 
 const mcpEndpoint = "/mcp"
 
-
 const mcpInstructions = `Jawa orchestrates coding agents on a kanban board.
 Lanes: Todo -> Planning (optional) -> Building -> Done ("Ready for review": a verified PR); Fix repairs an existing PR.
 Agents run asynchronously. Write tools only queue or record work and return at once.
@@ -32,6 +31,7 @@ type mcpService struct {
 	w           *Workflow
 	logger      *log.Logger
 	issueClient *http.Client
+	oauth       *mcpOAuth
 }
 
 type mcpKeyContext struct{}
@@ -47,10 +47,10 @@ func (m *mcpService) log() *log.Logger {
 	return log.Default()
 }
 
-func newMCPHTTPServer(ctx context.Context, s *Store, w *Workflow, logger *log.Logger) *http.Server {
+func newMCPHTTPServer(ctx context.Context, s *Store, w *Workflow, logger *log.Logger, oauth *mcpOAuth) *http.Server {
 	return &http.Server{
 		BaseContext:       func(net.Listener) context.Context { return ctx },
-		Handler:           newMCPHandler(s, w, logger),
+		Handler:           (&mcpService{s: s, w: w, logger: logger, oauth: oauth}).handler(),
 		ReadHeaderTimeout: 5 * time.Second,
 		IdleTimeout:       120 * time.Second,
 		MaxHeaderBytes:    32 << 10,
@@ -70,6 +70,9 @@ func (m *mcpService) handler() http.Handler {
 		rw.Header().Set("Cache-Control", "no-store")
 		rw.Header().Set("X-Content-Type-Options", "nosniff")
 		if r.URL.Path != mcpEndpoint {
+			if m.oauth.enabled() && m.oauth.serve(rw, r) {
+				return
+			}
 			http.NotFound(rw, r)
 			return
 		}
@@ -78,11 +81,16 @@ func (m *mcpService) handler() http.Handler {
 			http.Error(rw, "browser origins are not allowed", http.StatusForbidden)
 			return
 		}
-		secret, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		scheme, secret, ok := strings.Cut(r.Header.Get("Authorization"), " ")
+		secret = strings.TrimSpace(secret)
 		key, err := APIKey{}, errAPIKeyInvalid
-		if ok {
+		if ok && strings.EqualFold(scheme, "Bearer") && secret != "" && len(r.Header.Values("Authorization")) == 1 {
 			authCtx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
-			key, err = m.s.AuthenticateAPIKey(authCtx, strings.TrimSpace(secret), time.Now())
+			if m.oauth.enabled() && !strings.HasPrefix(secret, apiKeyPrefix) {
+				key, err = m.s.authenticateOAuth(authCtx, m.oauth.resource, secret)
+			} else {
+				key, err = m.s.AuthenticateAPIKey(authCtx, secret, time.Now())
+			}
 			cancel()
 		}
 		if err != nil {
@@ -92,6 +100,14 @@ func (m *mcpService) handler() http.Handler {
 				return
 			}
 			m.log().Warn("MCP authentication rejected", "remote", r.RemoteAddr)
+			if m.oauth.enabled() {
+				code := ""
+				if secret != "" {
+					code = "invalid_token"
+				}
+				m.oauth.challenge(rw, code)
+				return
+			}
 			rw.Header().Set("WWW-Authenticate", `Bearer realm="jawa"`)
 			http.Error(rw, "invalid or missing API key", http.StatusUnauthorized)
 			return

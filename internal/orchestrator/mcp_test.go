@@ -370,7 +370,7 @@ func TestMCPKeyContext(t *testing.T) {
 }
 
 func TestMCPServerTimeoutPolicy(t *testing.T) {
-	srv := newMCPHTTPServer(t.Context(), nil, nil, nil)
+	srv := newMCPHTTPServer(t.Context(), nil, nil, nil, nil)
 	if srv.ReadTimeout != 0 || srv.WriteTimeout != 0 || srv.ReadHeaderTimeout != 5*time.Second || srv.IdleTimeout != 120*time.Second || srv.MaxHeaderBytes != 32<<10 {
 		t.Fatal("incorrect MCP timeouts")
 	}

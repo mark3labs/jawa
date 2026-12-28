@@ -105,6 +105,31 @@ type McpRequest struct {
 	CreatedAt      int64  `json:"created_at"`
 }
 
+type OauthClient struct {
+	ID        string `json:"id"`
+	Resource  string `json:"resource"`
+	Name      string `json:"name"`
+	Redirects string `json:"redirects"`
+}
+
+type OauthCode struct {
+	CodeHash  string `json:"code_hash"`
+	ClientID  string `json:"client_id"`
+	Redirect  string `json:"redirect"`
+	Challenge string `json:"challenge"`
+	ExpiresAt int64  `json:"expires_at"`
+}
+
+type OauthToken struct {
+	RefreshHash      string `json:"refresh_hash"`
+	AccessHash       string `json:"access_hash"`
+	KeyID            string `json:"key_id"`
+	ClientID         string `json:"client_id"`
+	AccessExpiresAt  int64  `json:"access_expires_at"`
+	RefreshExpiresAt int64  `json:"refresh_expires_at"`
+	UsedAt           int64  `json:"used_at"`
+}
+
 type PlanningDelivery struct {
 	ID         int64  `json:"id"`
 	TurnID     string `json:"turn_id"`

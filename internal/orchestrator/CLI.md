@@ -18,11 +18,14 @@ reports whether a credential is configured, never its value.
 | `--listen` | `JAWA_ORCHESTRATOR_LISTEN` | `127.0.0.1:8080` |
 | `--nats-listen` | `JAWA_ORCHESTRATOR_NATS_LISTEN` | `127.0.0.1:4222` |
 | `--mcp-listen` | `JAWA_ORCHESTRATOR_MCP_LISTEN` | empty (disabled) |
+| `--mcp-oauth-resource` | `JAWA_ORCHESTRATOR_MCP_OAUTH_RESOURCE` | public HTTPS URL ending in `/mcp` |
 | `--debug` | `JAWA_ORCHESTRATOR_DEBUG` | `false` |
 | `--allow-no-ci` | `JAWA_ALLOW_NO_CI` | `false` |
 | `--github-token` | `JAWA_GITHUB_TOKEN`, falling back to `GITHUB_TOKEN` | empty |
 | `--forgejo-token` | `JAWA_FORGEJO_TOKEN`, falling back to `FORGEJO_TOKEN` | empty |
 | `--decision-model` | `JAWA_ORCHESTRATOR_DECISION_MODEL` | empty (no failure triage) |
+
+The OAuth resource defaults to empty (API keys only). Set it to enable Jawa’s built-in OAuth provider on the MCP listener. See [OAuth](MCP.md#oauth).
 
 Boolean environment defaults retain the existing exact `true` convention.
 `--allow-no-ci` permits absent GitHub CI evidence; it does not bypass failing or
