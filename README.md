@@ -212,7 +212,7 @@ The UI separates **Board** (one project at a time), **Archive**, **Runs**, **Age
 components, with a dark Jawa-inspired robe-brown/sand/amber palette, compact
 cards, keyboard-accessible action menus, and self-hosted Inter typography.
 Datastar SSE morphs only each view's keyed content, sidebar counts, and agent
-chip. Datastar v1.0.4 signals drive UI state; shadcn-templ owns dialogs, menus,
+chip. Datastar v1.0.5 signals drive UI state; shadcn-templ owns dialogs, menus,
 selects and clipboard controls. Application JavaScript handles Sortable gestures,
 service-worker registration and local Mermaid diagrams in full-card Markdown
 (descriptions, plans and discussion), with readable source fallback. No production
@@ -457,7 +457,7 @@ modifying them.
 Install the BONNIE CLI, then connect to the published HTTP port:
 
 ```sh
-go install github.com/mark3labs/bonnie/cmd/bonnie@v0.39.1
+go install github.com/mark3labs/bonnie/cmd/bonnie@v0.39.2
 bonnie chat
 ```
 
@@ -722,7 +722,7 @@ snapshot or page reload to display the queued state.
 Regenerate the dashboard after editing templates or frontend sources:
 
 ```sh
-go run github.com/a-h/templ/cmd/templ@v0.3.1070 generate
+go run github.com/a-h/templ/cmd/templ@v0.3.1118 generate
 cd internal/orchestrator/frontend
 npm ci
 npm run build

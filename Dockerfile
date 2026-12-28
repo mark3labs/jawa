@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
-ARG GO_VERSION=1.27.4
+ARG GO_VERSION=1.27.5
 ARG RUST_VERSION=1
-ARG BUN_VERSION=1.4.5
-ARG UV_VERSION=0.13.13
+ARG BUN_VERSION=1.5.0
+ARG UV_VERSION=0.14.0
 
 FROM oven/bun:${BUN_VERSION} AS bun
 FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
@@ -10,7 +10,7 @@ FROM ghcr.io/astral-sh/uv:${UV_VERSION} AS uv
 # Forgejo CLI (fj). Upstream Linux binaries require glibc 2.39, newer than
 # bookworm's, so build it against the runtime's Debian release instead.
 FROM rust:${RUST_VERSION}-bookworm AS fj
-ARG FJ_VERSION=0.6.0
+ARG FJ_VERSION=0.7.0
 RUN cargo install forgejo-cli --version "${FJ_VERSION}" --locked --root /out \
     && strip /out/bin/fj
 
@@ -18,11 +18,11 @@ FROM golang:${GO_VERSION}-bookworm AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
-RUN go install github.com/mark3labs/bonnie/cmd/bonnie@v0.39.1
+RUN go install github.com/mark3labs/bonnie/cmd/bonnie@v0.39.2
 COPY . .
 RUN bonnie build --output /out/jawa
-RUN GOBIN=/out go install golang.org/x/tools/gopls@v0.24.0 \
-    && GOBIN=/out go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+RUN GOBIN=/out go install golang.org/x/tools/gopls@v0.25.0 \
+    && GOBIN=/out go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 
 # Keep the Go toolchain available for coding tasks, not just the agent build.
 FROM golang:${GO_VERSION}-bookworm AS runtime

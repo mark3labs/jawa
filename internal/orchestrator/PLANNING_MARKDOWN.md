@@ -30,7 +30,7 @@ code blocks scroll within the content width on narrow screens.
 From the repository root:
 
 ```sh
-go run github.com/a-h/templ/cmd/templ@v0.3.1070 generate -f internal/orchestrator/planning.templ
+go run github.com/a-h/templ/cmd/templ@v0.3.1118 generate -f internal/orchestrator/planning.templ
 (cd internal/orchestrator/frontend && npm run build)
 go test ./...
 go vet ./...

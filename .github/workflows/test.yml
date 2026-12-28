@@ -17,8 +17,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       - name: Vet
@@ -26,13 +26,13 @@ jobs:
       - name: Race tests
         run: go test -race ./...
       - name: Lint
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@v10
         with:
-          version: v2.15.0
+          version: v2.16.0
           args: ./...
       - name: Verify generated templates are current
         run: |
-          go run github.com/a-h/templ/cmd/templ@v0.3.1070 generate ./internal/orchestrator
+          go run github.com/a-h/templ/cmd/templ@v0.3.1118 generate ./internal/orchestrator
           git diff --exit-code -- internal/orchestrator
   browser:
     runs-on: ubuntu-latest
@@ -41,11 +41,11 @@ jobs:
       run:
         working-directory: internal/orchestrator/frontend
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-go@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: npm

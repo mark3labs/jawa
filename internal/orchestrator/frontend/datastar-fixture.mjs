@@ -130,6 +130,9 @@ export async function runScenario(scenario) {
     if (['assignment', 'agents'].includes(scenario)) {
       await open('assign'); const submit = page.locator('[data-agent-submit]'); await expect(submit).toBeDisabled();
       await page.locator('#assignment-agent').click(); await expect(page.getByRole('option', {name: /disabled-agent/})).toHaveAttribute('aria-disabled', 'true'); await shot('assign-dialog-1440'); await page.keyboard.press('Escape');
+      // Escape restores focus asynchronously after the Select exit transition.
+      await expect(page.locator('#assignment-agent-content')).toBeHidden();
+      await expect(page.locator('#assignment-agent')).toBeFocused();
       await chooseSelect(page, '#assignment-agent', 'busy-agent', true); await expect(submit).toBeDisabled();
       await page.locator('#assign-review-planning').locator('xpath=preceding-sibling::span[1]').click(); await expect(submit).toBeEnabled();
       await submit.click(); await expect.poll(() => requests.length).toBe(1); assert.equal(requests[0].form.expected_revision, '2'); assert.equal(requests[0].form.acknowledge, 'yes'); assert.equal(requests[0].form.target_agent_id, 'busy-agent');

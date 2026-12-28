@@ -42,7 +42,7 @@ and carries a unique operation-keyed frame outside live roots. Submit success
 removes only that frame, after every other response frame. See `SSE_UI.md`.
 
 Regenerate templates from repository root:
-`for file in internal/orchestrator/*.templ; do go run github.com/a-h/templ/cmd/templ@v0.3.1070 generate -f "$file"; done`.
+`for file in internal/orchestrator/*.templ; do go run github.com/a-h/templ/cmd/templ@v0.3.1118 generate -f "$file"; done`.
 Use repository-relative `-f` paths to preserve diagnostic filenames consistently
 with CI; `-path internal/orchestrator` writes different diagnostic filenames.
 Then `cd internal/orchestrator/frontend && npm ci && npm run build`.
@@ -51,8 +51,8 @@ production requires neither Node nor CDN access. The build locates shadcn compon
 using `go list -m`, bundles the pinned Select, Base UI/Floating UI, checkbox/switch runtimes and lifecycle with the
 application (no CDN), and copies the self-hosted Inter Latin variable font.
 
-Datastar is vendored from the official v1.0.4 bundle:
-https://cdn.jsdelivr.net/gh/starfederation/datastar@v1.0.4/bundles/datastar.js. Datastar's license is in
+Datastar is vendored from the official v1.0.5 bundle:
+https://cdn.jsdelivr.net/gh/starfederation/datastar@v1.0.5/bundles/datastar.js. Datastar's license is in
 frontend/DATASTAR-LICENSE.md, Inter's OFL license in frontend/INTER-LICENSE.
 
 All browser scripts share `frontend/browser.mjs`, including the persistent-profile
